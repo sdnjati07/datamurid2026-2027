@@ -4,178 +4,97 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dashboard Data Murid 2026/2027 - Real-Time</title>
+  <!-- Chart.js untuk visualisasi grafik -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; padding: 20px; background: #f1f5f9; color: #1e293b; margin: 0; }
-    .container { max-width: 1100px; margin: auto; }
-    .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
-    .badge { padding: 6px 12px; border-radius: 999px; font-size: 0.85rem; font-weight: 600; background: #dbeafe; color: #1d4ed8; }
-    
-    /* Kartu Statistik */
-    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-bottom: 20px; }
-    .card { background: #fff; padding: 16px; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-    .card h3 { margin: 0; font-size: 0.85rem; color: #64748b; font-weight: 500; }
-    .card p { margin: 8px 0 0; font-size: 1.75rem; font-weight: 700; color: #0f172a; }
-
-    /* Filter & Search */
-    .controls { display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; }
-    input, select { padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem; background: #fff; }
-    input { flex: 1; min-width: 220px; }
-
-    /* Tabel */
-    .table-wrapper { background: #fff; border-radius: 10px; overflow-x: auto; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-    th, td { padding: 12px 15px; text-align: left; border-bottom: 1px solid #e2e8f0; }
-    th { background: #f8fafc; font-weight: 600; color: #475569; white-space: nowrap; }
-    tr:hover { background: #f8fafc; }
-    .pill-l { background: #e0f2fe; color: #0369a1; padding: 2px 8px; border-radius: 4px; font-weight: 600; }
-    .pill-p { background: #fce7f3; color: #be185d; padding: 2px 8px; border-radius: 4px; font-weight: 600; }
-    .updated-flash { animation: flash 1.2s ease-out; }
-    @keyframes flash { from { background-color: #fef08a; } to { background-color: transparent; } }
-  </style>
-</head>
-<body>
-
-<div class="container">
-  <div class="header">
-    <div>
-      <h2 style="margin:0;">Dashboard Data Murid 2026/2027</h2>
-      <small style="color:#64748b;">Sinkronisasi otomatis • Terakhir cek: <span id="last-update">-</span></small>
-    </div>
-    <span class="badge" id="sync-status">Menghubungkan...</span>
-  </div>
-
-  <!-- Ringkasan Statistik -->
-  <div class="stats-grid">
-    <div class="card"><h3>Total Murid</h3><p id="stat-total">0</p></div>
-    <div class="card"><h3>Laki-laki (L)</h3><p id="stat-l">0</p></div>
-    <div class="card"><h3>Perempuan (P)</h3><p id="stat-p">0</p></div>
-    <div class="card"><h3>Layak PIP</h3><p id="stat-pip">0</p></div>
-  </div>
-
-  <!-- Filter & Pencarian -->
-  <div class="controls">
-    <input type="text" id="search-input" placeholder="Cari Nama Murid, NISN, atau NIPD..." onkeyup="applyFilters()">
-    <select id="rombel-filter" onchange="applyFilters()">
-      <option value="">Semua Rombel / Kelas</option>
-    </select>
-  </div>
-
-  <!-- Tabel Data -->
-  <div class="table-wrapper">
-    <table>
-      <thead>
-        <tr>
-          <th>No</th>
-          <th>Nama Murid</th>
-          <th>JK</th>
-          <th>NISN</th>
-          <th>Rombel</th>
-          <th>Tempat, Tgl Lahir</th>
-          <th>Transportasi</th>
-          <th>Layak PIP</th>
-        </tr>
-      </thead>
-      <tbody id="table-body">
-        <tr><td colspan="8" style="text-align:center;">Memuat data dari Spreadsheet...</td></tr>
-      </tbody>
-    </table>
-  </div>
-</div>
-
-<script>
-  // TEMPELKAN URL WEB APP APPS SCRIPT ANDA DI SINI
-  const API_URL = 'https://script.google.com/macros/s/PASTE_URL_WEB_APP_ANDA_DISINI/exec';
-  const POLLING_INTERVAL = 4000; // Cek pembaruan setiap 4 detik
-
-  let allStudents = [];
-  let previousDataHash = '';
-
-  async function fetchStudents() {
-    const statusEl = document.getElementById('sync-status');
-    try {
-      const response = await fetch(API_URL);
-      const result = await response.json();
-
-      if (result.status === 'success') {
-        const currentHash = JSON.stringify(result.data.items);
-        
-        // Update tampilan HANYA jika ada perubahan data di Spreadsheet
-        if (currentHash !== previousDataHash) {
-          allStudents = result.data.items;
-          previousDataHash = currentHash;
-          populateRombelDropdown(allStudents);
-          applyFilters(true);
-        }
-
-        document.getElementById('last-update').textContent = new Date().toLocaleTimeString('id-ID');
-        statusEl.textContent = result.cached ? 'Live (Cached)' : 'Live (Terbaru)';
-        statusEl.style.background = '#dcfce7';
-        statusEl.style.color = '#15803d';
-      }
-    } catch (err) {
-      statusEl.textContent = 'Gagal Terhubung';
-      statusEl.style.background = '#fee2e2';
-      statusEl.style.color = '#b91c1c';
+    :root {
+      --primary: #2563eb;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
     }
-  }
-
-  function populateRombelDropdown(data) {
-    const select = document.getElementById('rombel-filter');
-    const currentVal = select.value;
-    const rombels = [...new Set(data.map(s => s.rombel).filter(Boolean))].sort();
-    
-    select.innerHTML = '<option value="">Semua Rombel / Kelas</option>' + 
-      rombels.map(r => `<option value="${r}">${r}</option>`).join('');
-    select.value = currentVal;
-  }
-
-  function applyFilters(isDataUpdated = false) {
-    const keyword = document.getElementById('search-input').value.toLowerCase();
-    const selectedRombel = document.getElementById('rombel-filter').value;
-
-    const filtered = allStudents.filter(s => {
-      const matchKeyword = s.nama.toLowerCase().includes(keyword) || 
-                           String(s.nisn).includes(keyword) || 
-                           String(s.nipd).includes(keyword);
-      const matchRombel = selectedRombel === '' || s.rombel === selectedRombel;
-      return matchKeyword && matchRombel;
-    });
-
-    updateStats(filtered);
-    renderTable(filtered, isDataUpdated);
-  }
-
-  function updateStats(data) {
-    document.getElementById('stat-total').textContent = data.length;
-    document.getElementById('stat-l').textContent = data.filter(s => s.jk === 'L').length;
-    document.getElementById('stat-p').textContent = data.filter(s => s.jk === 'P').length;
-    document.getElementById('stat-pip').textContent = data.filter(s => s.layak_pip === 'Ya').length;
-  }
-
-  function renderTable(data, highlight) {
-    const tbody = document.getElementById('table-body');
-    if (data.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;">Tidak ada data yang cocok.</td></tr>';
-      return;
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 20px;
     }
+    .container { max-width: 1200px; margin: auto; }
 
-    tbody.innerHTML = data.map(s => `
-      <tr class="${highlight ? 'updated-flash' : ''}">
-        <td>${s.no}</td>
-        <td><strong>${s.nama}</strong><br><small style="color:#64748b;">NIPD: ${s.nipd || '-'}</small></td>
-        <td><span class="${s.jk === 'L' ? 'pill-l' : 'pill-p'}">${s.jk}</span></td>
-        <td>${s.nisn || '-'}</td>
-        <td>${s.rombel || '-'}</td>
-        <td>${s.tempat_lahir}, ${s.tanggal_lahir}</td>
-        <td>${s.transportasi || '-'}</td>
-        <td>${s.layak_pip || 'Tidak'}</td>
-      </tr>
-    `).join('');
-  }
+    /* Header */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 24px;
+      background: var(--card);
+      padding: 18px 22px;
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+    .header h1 { margin: 0; font-size: 1.35rem; color: #0f172a; }
+    .header small { color: var(--muted); display: block; margin-top: 4px; }
+    .header-actions { display: flex; align-items: center; gap: 10px; }
+    .badge {
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+    .btn {
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #334155;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { background: #f8fafc; }
 
-  fetchStudents();
-  setInterval(fetchStudents, POLLING_INTERVAL);
-</script>
+    /* Statistik Cards */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: var(--card);
+      padding: 18px 20px;
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+    .card h3 { margin: 0; font-size: 0.85rem; color: var(--muted); font-weight: 500; }
+    .card .value { margin: 8px 0 0; font-size: 1.85rem; font-weight: 700; color: #0f172a; }
 
-</body>
-</html>
+    /* Grafik */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 800px) {
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+    .chart-box {
+      background: var(--card);
+      padding: 18px;
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+      height: 280px;
+      display: flex;
+      flex-direction: column;
+    }
+    .chart-box h4 { margin: 0 0 12px; font-size: 0.95rem; color: #334155; }
+    .chart-canvas-wrap { flex: 1; position: relative;
